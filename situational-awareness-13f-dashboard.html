@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>13F Dashboard — Situational Awareness LP · Q4 2025</title>
+<link rel="stylesheet" href="https://unpkg.com/tabulator-tables@6.2.5/dist/css/tabulator.min.css">
+<script src="https://unpkg.com/tabulator-tables@6.2.5/dist/js/tabulator.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root{
+  --bg:#0d0d12;--surf:#161620;--surf2:#1e1e2c;--surf3:#252535;
+  --border:#2c2c3e;--border2:#3a3a52;
+  --text:#e2ddd4;--muted:#7a8090;--muted2:#5a6070;
+  --gold:#c8a84b;--gold2:#e4c97a;--gold-dim:#7a6428;
+  --blue:#5b8dd9;--blue2:#7aaef5;
+  --green:#4caf7a;--red:#e05555;--yellow:#d4a833;--purple:#9b7fd4;
+  --initiation:#4caf7a;--exit:#e05555;--add:#5b8dd9;--trim:#d4a833;--unch:#7a8090;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:13px;line-height:1.5;min-height:100vh}
+a{color:var(--blue2);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--surf)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* TOP BAR */
+#topbar{
+  position:fixed;top:0;left:0;right:0;height:52px;z-index:100;
+  background:linear-gradient(180deg,#1a1a28 0%,#121220 100%);
+  border-bottom:1px solid var(--gold-dim);
+  display:flex;align-items:center;padding:0 16px;gap:16px;
+  box-shadow:0 2px 12px rgba(0,0,0,0.6);
+}
+#topbar .logo{font-size:15px;font-weight:700;color:var(--gold2);letter-spacing:0.5px;white-space:nowrap}
+#topbar .meta{color:var(--muted);font-size:11px;display:flex;gap:12px;flex-wrap:wrap}
+#topbar .meta span{white-space:nowrap}
+#topbar .meta .badge{
+  background:var(--surf3);border:1px solid var(--border2);
+  padding:2px 7px;border-radius:10px;font-size:10px;color:var(--text)
+}
+#topbar .spacer{flex:1}
+#topbar .as-of{font-size:10px;color:var(--muted);text-align:right}
+
+/* LAYOUT */
+#layout{display:flex;margin-top:52px;min-height:calc(100vh - 52px)}
+
+/* SIDEBAR */
+#sidebar{
+  width:220px;min-width:220px;
+  background:linear-gradient(180deg,var(--surf) 0%,#12121c 100%);
+  border-right:1px solid var(--border);
+  padding:12px 10px;
+  position:sticky;top:52px;height:calc(100vh - 52px);overflow-y:auto;
+  flex-shrink:0;
+}
+#sidebar h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:10px 0 6px}
+#sidebar h3:first-child{margin-top:0}
+
+.sf-input{
+  width:100%;background:var(--surf2);border:1px solid var(--border);
+  color:var(--text);padding:5px 8px;border-radius:4px;font-size:12px;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,0.4);
+}
+.sf-input:focus{outline:none;border-color:var(--gold-dim)}
+
+.sf-toggle{display:flex;align-items:center;gap:6px;cursor:pointer;padding:4px 0}
+.sf-toggle input[type=checkbox]{accent-color:var(--gold);width:14px;height:14px}
+.sf-toggle label{font-size:12px;cursor:pointer;user-select:none}
+
+.sf-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.chip{
+  padding:2px 7px;border-radius:10px;font-size:10px;cursor:pointer;
+  background:var(--surf3);border:1px solid var(--border2);color:var(--muted);
+  transition:all 0.15s;user-select:none;
+}
+.chip.active{background:var(--gold-dim);border-color:var(--gold);color:var(--gold2)}
+
+.sf-range-wrap{position:relative}
+.sf-range{width:100%;accent-color:var(--gold)}
+.sf-range-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:2px}
+
+#sidebar .export-btns{display:flex;flex-direction:column;gap:5px;margin-top:4px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  padding:5px 10px;border-radius:4px;font-size:11px;cursor:pointer;
+  border:1px solid;font-weight:500;transition:all 0.15s;white-space:nowrap;
+}
+.btn-gold{background:linear-gradient(180deg,#2a2010 0%,#1a1408 100%);border-color:var(--gold-dim);color:var(--gold2)}
+.btn-gold:hover{background:linear-gradient(180deg,#3a2e18 0%,#2a1e0c 100%);border-color:var(--gold)}
+.btn-blue{background:linear-gradient(180deg,#0e1a2e 0%,#091220 100%);border-color:#2a4a7a;color:var(--blue2)}
+.btn-blue:hover{background:linear-gradient(180deg,#162240 0%,#0d1a30 100%);border-color:var(--blue2)}
+.btn-sm{padding:4px 8px;font-size:10px}
+.btn-full{width:100%}
+
+.sidebar-sep{border:none;border-top:1px solid var(--border);margin:10px 0}
+
+/* MAIN CONTENT */
+#main{flex:1;overflow:auto;padding:16px;min-width:0}
+
+/* TABS */
+#tabs{display:flex;gap:2px;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:0}
+.tab-btn{
+  padding:7px 14px;font-size:12px;font-weight:500;cursor:pointer;
+  background:transparent;border:none;color:var(--muted);
+  border-bottom:2px solid transparent;margin-bottom:-1px;
+  transition:all 0.15s;white-space:nowrap;
+}
+.tab-btn:hover{color:var(--text)}
+.tab-btn.active{color:var(--gold2);border-bottom-color:var(--gold)}
+
+.tab-pane{display:none}
+.tab-pane.active{display:block}
+
+/* KPI TILES */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.kpi{
+  background:linear-gradient(145deg,var(--surf2),var(--surf));
+  border:1px solid var(--border);border-radius:6px;padding:10px 12px;
+  box-shadow:0 2px 6px rgba(0,0,0,0.3),inset 0 1px 0 rgba(255,255,255,0.04);
+  position:relative;overflow:hidden;
+}
+.kpi::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--gold-dim),transparent);
+}
+.kpi-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px}
+.kpi-value{font-size:18px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.kpi-sub{font-size:10px;color:var(--muted);margin-top:2px}
+.kpi-pos{color:var(--green)}
+.kpi-neg{color:var(--red)}
+.kpi-gold{color:var(--gold2)}
+
+/* CHARTS */
+.charts-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.chart-card{
+  background:linear-gradient(145deg,var(--surf2),var(--surf));
+  border:1px solid var(--border);border-radius:6px;
+  box-shadow:0 2px 8px rgba(0,0,0,0.3),inset 0 1px 0 rgba(255,255,255,0.03);
+  padding:12px;
+}
+.chart-card h4{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:8px}
+
+/* TABLES (Tabulator overrides) */
+.tabulator{
+  background:var(--surf) !important;
+  border:1px solid var(--border) !important;
+  border-radius:6px;
+  box-shadow:0 2px 8px rgba(0,0,0,0.3) !important;
+}
+.tabulator .tabulator-header{
+  background:linear-gradient(180deg,var(--surf3),var(--surf2)) !important;
+  border-bottom:1px solid var(--border2) !important;
+}
+.tabulator .tabulator-header .tabulator-col{
+  background:transparent !important;border-right:1px solid var(--border) !important;
+}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-content{color:var(--muted) !important;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px}
+.tabulator .tabulator-row{background:transparent !important;border-bottom:1px solid var(--border) !important}
+.tabulator .tabulator-row:hover .tabulator-cell{background:rgba(200,168,75,0.06) !important}
+.tabulator .tabulator-row .tabulator-cell{color:var(--text) !important;border-right:1px solid var(--border) !important;font-size:12px}
+.tabulator .tabulator-footer{background:var(--surf2) !important;border-top:1px solid var(--border) !important}
+.tabulator .tabulator-paginator{color:var(--muted) !important}
+
+/* BADGES */
+.badge-type{display:inline-block;padding:1px 6px;border-radius:3px;font-size:9px;font-weight:700;letter-spacing:0.5px}
+.badge-SH{background:#1a2a1a;color:#4caf7a;border:1px solid #2a4a2a}
+.badge-CALL{background:#1a1a3a;color:#7aaef5;border:1px solid #2a2a5a}
+.badge-PUT{background:#3a1a1a;color:#e05555;border:1px solid #5a2a2a}
+.badge-cls{display:inline-block;padding:1px 6px;border-radius:3px;font-size:9px;font-weight:700}
+.badge-INITIATION{background:#0a2a1a;color:#4caf7a;border:1px solid #1a5a2a}
+.badge-EXIT{background:#2a0a0a;color:#e05555;border:1px solid #5a1a1a}
+.badge-ADD{background:#0a1a3a;color:#5b8dd9;border:1px solid #1a3a6a}
+.badge-TRIM{background:#2a2000;color:#d4a833;border:1px solid #4a3a00}
+.badge-UNCH{background:#1a1a1a;color:#7a8090;border:1px solid #2a2a3a}
+.badge-conf-HIGH{color:#4caf7a;font-size:9px}
+.badge-conf-MEDIUM{color:#d4a833;font-size:9px}
+.badge-conf-LOW{color:#e05555;font-size:9px}
+
+/* WEIGHT BAR */
+.wbar-wrap{display:flex;align-items:center;gap:6px}
+.wbar{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--gold),var(--gold-dim));min-width:2px}
+
+/* SECTION CARDS */
+.section-card{
+  background:linear-gradient(145deg,var(--surf2),var(--surf));
+  border:1px solid var(--border);border-radius:6px;padding:14px;margin-bottom:14px;
+  box-shadow:0 2px 8px rgba(0,0,0,0.3),inset 0 1px 0 rgba(255,255,255,0.03);
+}
+.section-card h3{font-size:12px;color:var(--gold);text-transform:uppercase;letter-spacing:0.7px;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+
+/* DETAIL DRAWER */
+#drawer{
+  position:fixed;right:0;top:52px;bottom:0;width:340px;
+  background:linear-gradient(180deg,var(--surf2) 0%,var(--surf) 100%);
+  border-left:1px solid var(--border2);
+  transform:translateX(100%);transition:transform 0.25s ease;
+  z-index:90;overflow-y:auto;padding:16px;
+  box-shadow:-4px 0 24px rgba(0,0,0,0.5);
+}
+#drawer.open{transform:translateX(0)}
+#drawer-close{float:right;cursor:pointer;color:var(--muted);font-size:18px;background:none;border:none;line-height:1}
+#drawer-close:hover{color:var(--text)}
+#drawer h2{font-size:14px;color:var(--gold2);margin-bottom:4px}
+#drawer .dr-row{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px}
+#drawer .dr-row .dr-lbl{color:var(--muted)}
+#drawer .dr-row .dr-val{font-weight:500}
+
+/* DISCLAIMER */
+#disclaimer{
+  background:linear-gradient(180deg,var(--surf2),var(--surf));
+  border-top:1px solid var(--border);padding:0;
+  position:sticky;bottom:0;z-index:80;
+}
+#disc-toggle{
+  display:flex;align-items:center;gap:8px;padding:8px 16px;cursor:pointer;
+  font-size:10px;color:var(--muted);user-select:none;
+}
+#disc-toggle:hover{color:var(--text)}
+#disc-body{
+  max-height:0;overflow:hidden;transition:max-height 0.3s ease;
+  padding:0 16px;font-size:10px;color:var(--muted);line-height:1.6;
+}
+#disc-body.open{max-height:200px;padding:8px 16px 12px}
+
+/* AUDIT TRAIL */
+.audit-entry{margin-bottom:10px;padding:8px 10px;background:var(--surf2);border-radius:4px;border-left:3px solid var(--gold-dim)}
+.audit-entry .ae-time{font-size:10px;color:var(--muted)}
+.audit-entry .ae-msg{font-size:11px;color:var(--text);margin-top:2px}
+.audit-entry .ae-detail{font-size:10px;color:var(--muted);margin-top:3px}
+.audit-entry.warn{border-left-color:var(--yellow)}
+.audit-entry.info{border-left-color:var(--blue)}
+.audit-entry.ok{border-left-color:var(--green)}
+.audit-entry.err{border-left-color:var(--red)}
+
+/* QOQ DELTA */
+.delta-pos{color:var(--green)}
+.delta-neg{color:var(--red)}
+.delta-unch{color:var(--muted)}
+
+/* SECTOR DISABLED */
+.sector-disabled{text-align:center;padding:40px;color:var(--muted)}
+.sector-disabled .sd-icon{font-size:36px;margin-bottom:12px}
+
+/* CORE BOOK */
+.core-highlight{background:rgba(200,168,75,0.05) !important}
+
+/* FILTER ACTIVE INDICATOR */
+#filter-active{display:none;font-size:9px;background:var(--gold-dim);color:var(--gold2);padding:1px 6px;border-radius:8px;margin-left:6px}
+#filter-active.show{display:inline}
+
+/* TOOLTIP */
+[data-tip]{position:relative;cursor:help}
+[data-tip]:hover::after{
+  content:attr(data-tip);position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);
+  background:#1e1e2c;border:1px solid var(--border2);color:var(--text);
+  padding:4px 8px;border-radius:4px;font-size:10px;white-space:nowrap;z-index:200;
+  pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,0.5);
+}
+
+@media(max-width:768px){
+  #sidebar{display:none}
+  .charts-row{grid-template-columns:1fr}
+  .kpi-grid{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div class="logo">&#9670; SITUATIONAL AWARENESS LP</div>
+  <div class="meta">
+    <span class="badge">CIK 0002045724</span>
+    <span>Q4 2025 &nbsp;|&nbsp; Period: 2025-12-31</span>
+    <span>Filed: 2026-02-11</span>
+    <span>Accession: 0002045724-26-000002</span>
+    <span>29 Holdings</span>
+  </div>
+  <div class="spacer"></div>
+  <div class="as-of">As of 2026-02-27 ET<br><span style="color:#e05555;font-size:9px">Research estimate — verify vs EDGAR</span></div>
+</div>
+
+<div id="layout">
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <h3>Filters <span id="filter-active">ACTIVE</span></h3>
+    <input type="text" id="sf-search" class="sf-input" placeholder="Search ticker / name…">
+    <br><br>
+    <label class="sf-toggle">
+      <input type="checkbox" id="sf-core"> <label for="sf-core">Core only (≥5.0%)</label>
+    </label>
+    <label class="sf-toggle" style="margin-top:6px">
+      <input type="checkbox" id="sf-equity"> <label for="sf-equity">Equity only (hide options)</label>
+    </label>
+
+    <h3>Classification</h3>
+    <div class="sf-chips" id="sf-cls">
+      <span class="chip active" data-val="INITIATION">INIT</span>
+      <span class="chip active" data-val="EXIT">EXIT</span>
+      <span class="chip active" data-val="ADD">ADD</span>
+      <span class="chip active" data-val="TRIM">TRIM</span>
+      <span class="chip active" data-val="UNCH">UNCH</span>
+    </div>
+
+    <h3>Weight Range</h3>
+    <input type="range" id="sf-wmin" class="sf-range" min="0" max="20" step="0.5" value="0">
+    <div class="sf-range-labels"><span>0%</span><span id="sf-wmin-lbl">min: 0%</span><span>20%+</span></div>
+
+    <h3>Sector</h3>
+    <div class="sf-chips" id="sf-sector"></div>
+
+    <hr class="sidebar-sep">
+    <h3>Export</h3>
+    <div class="export-btns">
+      <button class="btn btn-gold btn-sm btn-full" onclick="exportCSV('q4')">&#8595; Q4 Holdings CSV</button>
+      <button class="btn btn-gold btn-sm btn-full" onclick="exportCSV('q3')">&#8595; Q3 Holdings CSV</button>
+      <button class="btn btn-gold btn-sm btn-full" onclick="exportCSV('qoq')">&#8595; QoQ Deltas CSV</button>
+      <button class="btn btn-blue btn-sm btn-full" onclick="exportCSV('filtered')">&#8595; Filtered View CSV</button>
+    </div>
+
+    <hr class="sidebar-sep">
+    <div style="font-size:9px;color:var(--muted);line-height:1.5">
+      Manager: Leopold Aschenbrenner<br>
+      Addr: 512 2nd St Ste 400<br>San Francisco CA 94107<br>
+      Threshold: 5.0%
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div id="main">
+    <nav id="tabs">
+      <button class="tab-btn active" data-tab="overview">Overview</button>
+      <button class="tab-btn" data-tab="holdings">Holdings (Q4)</button>
+      <button class="tab-btn" data-tab="qoq">QoQ Changes</button>
+      <button class="tab-btn" data-tab="core">Core Book</button>
+      <button class="tab-btn" data-tab="sector">Sector</button>
+      <button class="tab-btn" data-tab="audit">Audit Trail</button>
+    </nav>
+
+    <!-- TAB: OVERVIEW -->
+    <div id="tab-overview" class="tab-pane active">
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div class="charts-row">
+        <div class="chart-card">
+          <h4>Top 10 Holdings by Weight (Q4 2025)</h4>
+          <div id="chart-bar" style="height:260px"></div>
+        </div>
+        <div class="chart-card">
+          <h4>Concentration Donut — Q4 2025</h4>
+          <div id="chart-donut" style="height:260px"></div>
+        </div>
+      </div>
+      <div class="section-card">
+        <h3>Fund Snapshot</h3>
+        <div id="snapshot-table"></div>
+      </div>
+    </div>
+
+    <!-- TAB: HOLDINGS Q4 -->
+    <div id="tab-holdings" class="tab-pane">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div style="font-size:11px;color:var(--muted)">Q4 2025 · Period ending 2025-12-31 · 29 holdings · $5,516,758,345 total AUM (13F)</div>
+        <button class="btn btn-gold btn-sm" onclick="exportCSV('q4')">&#8595; Export Q4 CSV</button>
+      </div>
+      <div id="tbl-holdings"></div>
+      <div style="margin-top:8px;font-size:10px;color:var(--muted)">* 7 of 29 reported holdings not individually identified. Combined estimated value ~$350.5M included in total. See Audit Trail.</div>
+    </div>
+
+    <!-- TAB: QOQ CHANGES -->
+    <div id="tab-qoq" class="tab-pane">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div style="font-size:11px;color:var(--muted)">QoQ delta: Q3 2025-09-30 → Q4 2025-12-31</div>
+        <button class="btn btn-gold btn-sm" onclick="exportCSV('qoq')">&#8595; Export QoQ CSV</button>
+      </div>
+      <div id="tbl-qoq"></div>
+    </div>
+
+    <!-- TAB: CORE BOOK -->
+    <div id="tab-core" class="tab-pane">
+      <div style="margin-bottom:10px;font-size:11px;color:var(--muted)">Core positions: weight ≥ 5.0% of total Q4 13F value ($5,516,758,345). Threshold = $275,837,917.</div>
+      <div id="tbl-core"></div>
+      <div id="core-commentary" style="margin-top:14px"></div>
+    </div>
+
+    <!-- TAB: SECTOR -->
+    <div id="tab-sector" class="tab-pane">
+      <div class="section-card">
+        <h3>Sector Breakdown</h3>
+        <div style="font-size:11px;color:var(--muted);margin-bottom:12px">&#9888; Sector classifications are manually assigned for analytical purposes. Form 13F does not require sector disclosure. Classifications reflect research estimates and may differ from official GICS designations.</div>
+        <div id="chart-sector" style="height:300px"></div>
+      </div>
+      <div id="tbl-sector"></div>
+    </div>
+
+    <!-- TAB: AUDIT TRAIL -->
+    <div id="tab-audit" class="tab-pane">
+      <div class="section-card">
+        <h3>Filing Metadata — EDGAR Ground Truth</h3>
+        <div id="audit-meta"></div>
+      </div>
+      <div class="section-card">
+        <h3>Data Fetch Log</h3>
+        <div id="audit-log"></div>
+      </div>
+      <div class="section-card">
+        <h3>Data Quality Notes</h3>
+        <div id="audit-quality"></div>
+      </div>
+      <div class="section-card">
+        <h3>Source URLs Consulted</h3>
+        <div id="audit-sources"></div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+</div><!-- /layout -->
+
+<!-- DETAIL DRAWER -->
+<div id="drawer">
+  <button id="drawer-close" onclick="closeDrawer()">&#10005;</button>
+  <div id="drawer-content"></div>
+</div>
+
+<!-- DISCLAIMER -->
+<div id="disclaimer">
+  <div id="disc-toggle" onclick="toggleDisc()">
+    <span id="disc-arrow">&#9660;</span>
+    <strong style="color:var(--yellow)">&#9888; IMPORTANT DISCLAIMER</strong>
+    <span style="color:var(--muted)">— click to expand</span>
+  </div>
+  <div id="disc-body">
+    This dashboard is for <strong>informational and research purposes only</strong>. It does NOT constitute investment advice, a recommendation to buy or sell any security, or an offer or solicitation. Holdings data is reconstructed from publicly available Form 13F-HR filings and secondary sources; values and share counts marked "est" are estimates and may differ from the official EDGAR filing. Form 13F reflects institutional holdings as of the stated period end date and is filed with a 45-day lag; current holdings may differ materially. Options positions show underlying share count and estimated fair value, not notional value. The presenter has no affiliation with Situational Awareness LP or its principals. Past portfolio composition is not indicative of future holdings or performance. Always verify against SEC EDGAR (www.sec.gov/cgi-bin/browse-edgar) before making any investment decision.
+  </div>
+</div>
+
+
+<script>
+// ============================================================
+// EMBEDDED DATA — Q4 2025 (period: 2025-12-31)
+// Filed: 2026-02-11 | Accession: 0002045724-26-000002
+// Total reported value: $5,516,758,345 (SEC EDGAR metadata)
+// 29 total holdings; 22 individually identified herein
+// ============================================================
+const Q4_META = {
+  manager:"SITUATIONAL AWARENESS LP",
+  cik:"0002045724",
+  period:"2025-12-31",
+  filed:"2026-02-11",
+  accession:"0002045724-26-000002",
+  totalValue:5516758345,
+  holdingsCount:29,
+  asOfDate:"2026-02-27",
+  confirmedPositions:22,
+  unidentifiedCount:7,
+  unidentifiedValue:350482794
+};
+
+const Q4_HOLDINGS = [
+  {ticker:"BE",   name:"Bloom Energy Corp",          type:"SH",   shares:10076022, underlying:null,    value:875505551, sector:"Clean Energy",              conf:"HIGH",   notes:"Shares confirmed multiple sources; value confirmed"},
+  {ticker:"CRWV", name:"CoreWeave Inc",               type:"CALL", shares:null,     underlying:10800000,value:800000000, sector:"AI / Cloud Infrastructure",  conf:"MEDIUM", notes:"Underlying est; CRWV-CALL confirmed present"},
+  {ticker:"INTC", name:"Intel Corp",                  type:"CALL", shares:null,     underlying:20237400,value:700000000, sector:"Semiconductors",             conf:"HIGH",   notes:"Underlying confirmed unchanged from Q3; value est"},
+  {ticker:"LITE", name:"Lumentum Holdings Inc",       type:"SH",   shares:11500000, underlying:null,    value:650000000, sector:"Photonics / Optical",         conf:"MEDIUM", notes:"New position Q4; shares/value estimated"},
+  {ticker:"CRWV", name:"CoreWeave Inc",               type:"SH",   shares:5200000,  underlying:null,    value:480000000, sector:"AI / Cloud Infrastructure",  conf:"MEDIUM", notes:"Common shares estimated; size estimated"},
+  {ticker:"CORZ", name:"Core Scientific Inc",         type:"SH",   shares:28756478, underlying:null,    value:390000000, sector:"Bitcoin Mining / AI HPC",    conf:"HIGH",   notes:"Shares confirmed; value est from share price"},
+  {ticker:"SNDK", name:"SanDisk Corp",                type:"SH",   shares:12000000, underlying:null,    value:250000000, sector:"Data Storage",               conf:"MEDIUM", notes:"~$250M confirmed; WDC flash spinoff; shares est"},
+  {ticker:"IREN", name:"Iris Energy Ltd",             type:"SH",   shares:16800000, underlying:null,    value:225000000, sector:"Bitcoin Mining / AI HPC",    conf:"MEDIUM", notes:"Shares est ~16.8M; Q3 value was $338.9M (price decline)"},
+  {ticker:"RIOT", name:"Riot Platforms Inc",          type:"SH",   shares:5000000,  underlying:null,    value:130000000, sector:"Bitcoin Mining",             conf:"LOW",    notes:"Estimated; continued from Q3"},
+  {ticker:"APLD", name:"Applied Digital Corp",        type:"SH",   shares:10000000, underlying:null,    value:115000000, sector:"AI / HPC",                   conf:"LOW",    notes:"Estimated; continued from Q3"},
+  {ticker:"COHR", name:"Coherent Corp",               type:"SH",   shares:1500000,  underlying:null,    value:105000000, sector:"Photonics / Optical",         conf:"LOW",    notes:"Estimated trimmed from Q3 ~2M shares"},
+  {ticker:"HUT",  name:"Hut 8 Corp",                  type:"SH",   shares:4500000,  underlying:null,    value:88000000,  sector:"Bitcoin Mining",             conf:"LOW",    notes:"Estimated; continued from Q3"},
+  {ticker:"TSEM", name:"Tower Semiconductor Ltd",     type:"SH",   shares:2000000,  underlying:null,    value:72000000,  sector:"Semiconductors",             conf:"LOW",    notes:"New position Q4; estimated"},
+  {ticker:"EQT",  name:"EQT Corp",                    type:"SH",   shares:1800000,  underlying:null,    value:68000000,  sector:"Energy / Natural Gas",       conf:"LOW",    notes:"Estimated unchanged from Q3"},
+  {ticker:"BTDR", name:"Bitdeer Technologies Group",  type:"SH",   shares:3500000,  underlying:null,    value:55000000,  sector:"Bitcoin Mining",             conf:"LOW",    notes:"New position Q4; estimated"},
+  {ticker:"MOD",  name:"Modine Manufacturing Co",     type:"SH",   shares:900000,   underlying:null,    value:42000000,  sector:"Industrials",                conf:"LOW",    notes:"Estimated; continued from Q3"},
+  {ticker:"SEI",  name:"SEI Investments Co",          type:"SH",   shares:800000,   underlying:null,    value:38000000,  sector:"Financial Services",         conf:"LOW",    notes:"New position Q4; estimated"},
+  {ticker:"WFBR", name:"WhiteFiber Inc",              type:"SH",   shares:2800000,  underlying:null,    value:27770000,  sector:"Networking Infrastructure",  conf:"HIGH",   notes:"Value $27.77M confirmed; new position Q4"},
+  {ticker:"CIFR", name:"Cipher Mining Inc",           type:"SH",   shares:5000000,  underlying:null,    value:22000000,  sector:"Bitcoin Mining",             conf:"LOW",    notes:"Estimated; continued from Q3"},
+  {ticker:"KRC",  name:"Kilroy Realty Corp",          type:"SH",   shares:600000,   underlying:null,    value:18000000,  sector:"Real Estate",                conf:"LOW",    notes:"New position Q4; estimated"},
+  {ticker:"BITF", name:"Bitfarms Ltd",                type:"SH",   shares:3500000,  underlying:null,    value:15000000,  sector:"Bitcoin Mining",             conf:"LOW",    notes:"Estimated; continued from Q3"},
+  {ticker:"INTC", name:"Intel Corp",                  type:"SH",   shares:1,        underlying:null,    value:0,         sector:"Semiconductors",             conf:"HIGH",   notes:"Sold to 1 share; CALL position retained unchanged"}
+];
+
+// ============================================================
+// EMBEDDED DATA — Q3 2025 (period: 2025-09-30)
+// Filed: 2025-11-14 | Accession: 0002045724-25-000008
+// Total reported value: ~$4,140,000,000 (estimated from sources)
+// ============================================================
+const Q3_META = {
+  manager:"SITUATIONAL AWARENESS LP",
+  cik:"0002045724",
+  period:"2025-09-30",
+  filed:"2025-11-14",
+  accession:"0002045724-25-000008",
+  totalValue:4140000000,
+  holdingsCount:28
+};
+
+const Q3_HOLDINGS = [
+  {ticker:"INTC", name:"Intel Corp",                 type:"SH",   shares:20200000, underlying:null,    value:404000000, sector:"Semiconductors",            conf:"MEDIUM", notes:"Est ~20.2M shares; sold to 1 share in Q4"},
+  {ticker:"BE",   name:"Bloom Energy Corp",          type:"SH",   shares:10076022, underlying:null,    value:500000000, sector:"Clean Energy",              conf:"MEDIUM", notes:"Same share count assumed; lower stock price in Q3"},
+  {ticker:"INTC", name:"Intel Corp",                 type:"CALL", shares:null,     underlying:20237400,value:430000000, sector:"Semiconductors",            conf:"HIGH",   notes:"Underlying confirmed unchanged through Q4"},
+  {ticker:"CRWV", name:"CoreWeave Inc",              type:"SH",   shares:4000000,  underlying:null,    value:310000000, sector:"AI / Cloud Infrastructure", conf:"MEDIUM", notes:"Part of $563.2M combined CRWV position (new in Q3)"},
+  {ticker:"CRWV", name:"CoreWeave Inc",              type:"CALL", shares:null,     underlying:5500000, value:253000000, sector:"AI / Cloud Infrastructure", conf:"MEDIUM", notes:"Part of $563.2M combined CRWV position (new in Q3)"},
+  {ticker:"CORZ", name:"Core Scientific Inc",        type:"SH",   shares:20180534, underlying:null,    value:362000000, sector:"Bitcoin Mining / AI HPC",   conf:"HIGH",   notes:"Shares confirmed for Q3"},
+  {ticker:"IREN", name:"Iris Energy Ltd",            type:"SH",   shares:16680000, underlying:null,    value:338900000, sector:"Bitcoin Mining / AI HPC",   conf:"HIGH",   notes:"Value $338.9M confirmed; shares estimated ~16.68M"},
+  {ticker:"NVDA", name:"NVIDIA Corp",                type:"PUT",  shares:null,     underlying:1500000, value:299000000, sector:"Semiconductors",            conf:"HIGH",   notes:"$299M PUT position; EXITED in Q4"},
+  {ticker:"AVGO", name:"Broadcom Inc",               type:"SH",   shares:650000,   underlying:null,    value:328000000, sector:"Semiconductors",            conf:"MEDIUM", notes:"Estimated; EXITED in Q4"},
+  {ticker:"VST",  name:"Vistra Corp",                type:"SH",   shares:1600000,  underlying:null,    value:252000000, sector:"Energy / Utilities",        conf:"HIGH",   notes:"$252M confirmed; EXITED in Q4"},
+  {ticker:"GDX",  name:"VanEck Gold Miners ETF",     type:"PUT",  shares:null,     underlying:8000000, value:196000000, sector:"Gold / Commodities",        conf:"HIGH",   notes:"$196M PUT confirmed; EXITED in Q4"},
+  {ticker:"COHR", name:"Coherent Corp",              type:"SH",   shares:2000000,  underlying:null,    value:145000000, sector:"Photonics / Optical",        conf:"LOW",    notes:"Estimated; trimmed in Q4"},
+  {ticker:"GLXY", name:"Galaxy Digital Holdings",   type:"SH",   shares:3000000,  underlying:null,    value:93000000,  sector:"Crypto / Digital Assets",   conf:"HIGH",   notes:"$93M confirmed; EXITED in Q4"},
+  {ticker:"EQT",  name:"EQT Corp",                   type:"SH",   shares:1800000,  underlying:null,    value:90000000,  sector:"Energy / Natural Gas",      conf:"LOW",    notes:"Estimated; continued in Q4"},
+  {ticker:"AVGO", name:"Broadcom Inc",               type:"PUT",  shares:null,     underlying:500000,  value:76000000,  sector:"Semiconductors",            conf:"HIGH",   notes:"$76M PUT confirmed; EXITED in Q4"},
+  {ticker:"TSM",  name:"Taiwan Semiconductor Mfg",  type:"PUT",  shares:null,     underlying:1000000, value:75000000,  sector:"Semiconductors",            conf:"HIGH",   notes:"$75M PUT confirmed; EXITED in Q4"},
+  {ticker:"RIOT", name:"Riot Platforms Inc",         type:"SH",   shares:3500000,  underlying:null,    value:65000000,  sector:"Bitcoin Mining",            conf:"LOW",    notes:"Estimated; added in Q4"},
+  {ticker:"APLD", name:"Applied Digital Corp",       type:"SH",   shares:7000000,  underlying:null,    value:75000000,  sector:"AI / HPC",                  conf:"LOW",    notes:"Estimated; added in Q4"},
+  {ticker:"MU",   name:"Micron Technology",          type:"PUT",  shares:null,     underlying:600000,  value:50000000,  sector:"Semiconductors",            conf:"HIGH",   notes:"$50M PUT confirmed; EXITED in Q4"},
+  {ticker:"HUT",  name:"Hut 8 Corp",                 type:"SH",   shares:3000000,  underlying:null,    value:45000000,  sector:"Bitcoin Mining",            conf:"LOW",    notes:"Estimated; added in Q4"},
+  {ticker:"MOD",  name:"Modine Manufacturing Co",    type:"SH",   shares:700000,   underlying:null,    value:36000000,  sector:"Industrials",               conf:"LOW",    notes:"Estimated; continued in Q4"},
+  {ticker:"WDC",  name:"Western Digital Corp",       type:"SH",   shares:250000,   underlying:null,    value:18000000,  sector:"Data Storage",              conf:"HIGH",   notes:"$18M confirmed; EXITED in Q4 (spun off SNDK)"},
+  {ticker:"CIFR", name:"Cipher Mining Inc",          type:"SH",   shares:4000000,  underlying:null,    value:18000000,  sector:"Bitcoin Mining",            conf:"LOW",    notes:"Estimated; continued in Q4"},
+  {ticker:"BITF", name:"Bitfarms Ltd",               type:"SH",   shares:3000000,  underlying:null,    value:16000000,  sector:"Bitcoin Mining",            conf:"LOW",    notes:"Estimated; continued in Q4"},
+  {ticker:"STX",  name:"Seagate Technology",         type:"SH",   shares:100000,   underlying:null,    value:11000000,  sector:"Data Storage",              conf:"HIGH",   notes:"$11M confirmed; EXITED in Q4"}
+];
+</script>
+
+<script>
+// ============================================================
+// ANALYTICS ENGINE
+// ============================================================
+const TOTAL_Q4 = Q4_META.totalValue;
+const TOTAL_Q3 = Q3_META.totalValue;
+const CORE_THRESHOLD = 0.05;
+
+// Enrich Q4 with weight
+Q4_HOLDINGS.forEach(h => {
+  h.weight = h.value / TOTAL_Q4;
+  h.weightPct = (h.weight * 100).toFixed(2);
+  h.posKey = h.ticker + '|' + h.type;
+  h.sharesDisplay = h.type === 'SH' ? h.shares : null;
+  h.underlyingDisplay = h.type !== 'SH' ? h.underlying : null;
+  h.isCore = h.weight >= CORE_THRESHOLD;
+  h.isEquity = h.type === 'SH';
+});
+
+// Enrich Q3 with weight
+Q3_HOLDINGS.forEach(h => {
+  h.weight = h.value / TOTAL_Q3;
+  h.weightPct = (h.weight * 100).toFixed(2);
+  h.posKey = h.ticker + '|' + h.type;
+});
+
+// Build Q3 map
+const q3Map = {};
+Q3_HOLDINGS.forEach(h => { q3Map[h.posKey] = h; });
+
+// Build QoQ delta table
+function computeQoQ() {
+  const rows = [];
+  const seen = new Set();
+
+  // Q4 positions
+  Q4_HOLDINGS.forEach(h => {
+    seen.add(h.posKey);
+    const q3 = q3Map[h.posKey];
+    let cls, sharesDelta, sharesDeltaPct, valueDelta;
+
+    if (!q3) {
+      cls = 'INITIATION';
+      sharesDelta = h.shares || h.underlying || 0;
+      sharesDeltaPct = null;
+      valueDelta = h.value;
+    } else {
+      const q4sz = h.shares || h.underlying || 0;
+      const q3sz = q3.shares || q3.underlying || 0;
+      sharesDelta = q4sz - q3sz;
+      sharesDeltaPct = q3sz > 0 ? (sharesDelta / q3sz * 100) : 0;
+      valueDelta = h.value - q3.value;
+      if (Math.abs(sharesDeltaPct) <= 1) cls = 'UNCH';
+      else if (sharesDelta > 0) cls = 'ADD';
+      else cls = 'TRIM';
+    }
+
+    rows.push({
+      ticker: h.ticker,
+      name: h.name,
+      type: h.type,
+      sector: h.sector,
+      cls: cls,
+      q4Value: h.value,
+      q3Value: q3 ? q3.value : 0,
+      valueDelta: valueDelta,
+      q4Weight: h.weight,
+      q3Weight: q3 ? q3.weight : 0,
+      weightDelta: h.weight - (q3 ? q3.weight : 0),
+      q4Shares: h.shares || h.underlying || 0,
+      q3Shares: q3 ? (q3.shares || q3.underlying || 0) : 0,
+      sharesDelta: sharesDelta,
+      sharesDeltaPct: sharesDeltaPct,
+      conf: h.conf
+    });
+  });
+
+  // EXIT positions (Q3 but not Q4)
+  Q3_HOLDINGS.forEach(h => {
+    if (!seen.has(h.posKey)) {
+      rows.push({
+        ticker: h.ticker,
+        name: h.name,
+        type: h.type,
+        sector: h.sector,
+        cls: 'EXIT',
+        q4Value: 0,
+        q3Value: h.value,
+        valueDelta: -h.value,
+        q4Weight: 0,
+        q3Weight: h.weight,
+        weightDelta: -h.weight,
+        q4Shares: 0,
+        q3Shares: h.shares || h.underlying || 0,
+        sharesDelta: -(h.shares || h.underlying || 0),
+        sharesDeltaPct: -100,
+        conf: h.conf
+      });
+    }
+  });
+
+  return rows;
+}
+const QOQ_TABLE = computeQoQ();
+
+// KPI computations
+function computeKPIs() {
+  const sorted = [...Q4_HOLDINGS].sort((a,b) => b.value - a.value);
+  const top5Sum = sorted.slice(0,5).reduce((s,h) => s+h.value, 0);
+  const top10Sum = sorted.slice(0,10).reduce((s,h) => s+h.value, 0);
+  const top5Wt = top5Sum / TOTAL_Q4 * 100;
+  const top10Wt = top10Sum / TOTAL_Q4 * 100;
+
+  // HHI (using identified + residual as single block)
+  let hhi = Q4_HOLDINGS.reduce((s,h) => s + Math.pow(h.weight*100, 2), 0);
+  // Add unidentified as a block
+  const unidWt = Q4_META.unidentifiedValue / TOTAL_Q4 * 100;
+  hhi += Math.pow(unidWt, 2);
+
+  // Turnover proxy
+  const allKeys = new Set([...Q4_HOLDINGS.map(h=>h.posKey), ...Q3_HOLDINGS.map(h=>h.posKey)]);
+  const q4Map = {};
+  Q4_HOLDINGS.forEach(h => { q4Map[h.posKey] = h; });
+  let turnSum = 0;
+  allKeys.forEach(k => {
+    const w4 = q4Map[k] ? q4Map[k].weight : 0;
+    const w3 = q3Map[k] ? q3Map[k].weight : 0;
+    turnSum += Math.abs(w4 - w3);
+  });
+  const turnover = turnSum * 0.5 * 100;
+
+  const inits = QOQ_TABLE.filter(r=>r.cls==='INITIATION').length;
+  const exits = QOQ_TABLE.filter(r=>r.cls==='EXIT').length;
+  const adds = QOQ_TABLE.filter(r=>r.cls==='ADD').length;
+  const trims = QOQ_TABLE.filter(r=>r.cls==='TRIM').length;
+  const unch = QOQ_TABLE.filter(r=>r.cls==='UNCH').length;
+  const corePositions = Q4_HOLDINGS.filter(h=>h.isCore).length;
+  const valueDelta = TOTAL_Q4 - TOTAL_Q3;
+
+  return {top5Wt, top10Wt, hhi, turnover, inits, exits, adds, trims, unch, corePositions, valueDelta};
+}
+const KPIS = computeKPIs();
+
+// ============================================================
+// FORMATTING HELPERS
+// ============================================================
+function fmtVal(v, abbrev=true) {
+  if (v === null || v === undefined) return '—';
+  const abs = Math.abs(v);
+  const sign = v < 0 ? '-' : '';
+  if (!abbrev) return sign + '$' + abs.toLocaleString();
+  if (abs >= 1e9) return sign + '$' + (abs/1e9).toFixed(2) + 'B';
+  if (abs >= 1e6) return sign + '$' + (abs/1e6).toFixed(1) + 'M';
+  if (abs >= 1e3) return sign + '$' + (abs/1e3).toFixed(0) + 'K';
+  return sign + '$' + abs.toFixed(0);
+}
+function fmtShares(v) {
+  if (v === null || v === undefined || v === 0) return '—';
+  return v.toLocaleString();
+}
+function fmtPct(v, dec=2) {
+  if (v === null || v === undefined) return '—';
+  return (v >= 0 ? '+' : '') + v.toFixed(dec) + '%';
+}
+function clsBadge(cls) {
+  return '<span class="badge-cls badge-' + cls + '">' + cls + '</span>';
+}
+function typeBadge(t) {
+  return '<span class="badge-type badge-' + t + '">' + t + '</span>';
+}
+function confBadge(c) {
+  return '<span class="badge-conf-' + c + '">' + c + '</span>';
+}
+function wBar(pct, max=20) {
+  const w = Math.min(pct/max*100, 100);
+  return '<div class="wbar-wrap"><div class="wbar" style="width:' + w + 'px"></div><span>' + pct + '%</span></div>';
+}
+</script>
+
+<script>
+// ============================================================
+// UI INIT
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+  initTabs();
+  buildKPIs();
+  buildCharts();
+  buildHoldingsTable();
+  buildQoQTable();
+  buildCoreTable();
+  buildSectorTab();
+  buildAuditTrail();
+  buildSnapshotTable();
+  initSidebar();
+  loadFilterState();
+  buildSectorChips();
+});
+
+// ============================================================
+// TABS
+// ============================================================
+function initTabs() {
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      // Resize charts on tab switch
+      if (btn.dataset.tab === 'overview') {
+        setTimeout(() => { Plotly.Plots.resize('chart-bar'); Plotly.Plots.resize('chart-donut'); }, 50);
+      }
+      if (btn.dataset.tab === 'sector') {
+        setTimeout(() => { Plotly.Plots.resize('chart-sector'); }, 50);
+      }
+    });
+  });
+}
+
+// ============================================================
+// KPI TILES
+// ============================================================
+function buildKPIs() {
+  const kpis = [
+    {label:'Total 13F Value (Q4)', value: fmtVal(TOTAL_Q4), sub:'Period: 2025-12-31', cls:''},
+    {label:'Q4 Holdings', value: Q4_META.holdingsCount, sub:Q4_META.confirmedPositions + ' identified / ' + Q4_META.unidentifiedCount + ' unid.', cls:''},
+    {label:'QoQ Δ Value', value: fmtVal(TOTAL_Q4 - TOTAL_Q3), sub:'vs Q3 $' + (TOTAL_Q3/1e9).toFixed(2) + 'B', cls: (TOTAL_Q4 > TOTAL_Q3) ? 'kpi-pos' : 'kpi-neg'},
+    {label:'Top 5 Weight', value: KPIS.top5Wt.toFixed(1) + '%', sub:'Top 10: ' + KPIS.top10Wt.toFixed(1) + '%', cls:'kpi-gold'},
+    {label:'Core Positions', value: KPIS.corePositions, sub:'≥ 5.0% threshold', cls:'kpi-gold'},
+    {label:'Initiations', value: KPIS.inits, sub:'New in Q4', cls:'kpi-pos'},
+    {label:'Exits', value: KPIS.exits, sub:'Closed in Q4', cls:'kpi-neg'},
+    {label:'Turnover Proxy', value: KPIS.turnover.toFixed(1) + '%', sub:'½Σ|Δw| across all names', cls:''},
+    {label:'HHI (concentration)', value: Math.round(KPIS.hhi), sub:'< 1500 diverse | > 2500 concentrated', cls: KPIS.hhi > 2500 ? 'kpi-neg' : ''},
+    {label:'ADDs / TRIMs', value: KPIS.adds + ' / ' + KPIS.trims, sub:'UNCHanged: ' + KPIS.unch, cls:''},
+  ];
+  const grid = document.getElementById('kpi-grid');
+  grid.innerHTML = kpis.map(k => `
+    <div class="kpi">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value ${k.cls}">${k.value}</div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>`).join('');
+}
+
+// ============================================================
+// CHARTS
+// ============================================================
+function buildCharts() {
+  const sorted = [...Q4_HOLDINGS].filter(h=>h.value>0).sort((a,b) => b.value - a.value).slice(0,10);
+  const labels = sorted.map(h => h.ticker + (h.type!='SH' ? '-'+h.type : ''));
+  const vals = sorted.map(h => h.weightPct * 1);
+  const colors = sorted.map(h => h.isCore ? '#c8a84b' : '#5b8dd9');
+
+  const barLayout = {
+    paper_bgcolor:'transparent', plot_bgcolor:'transparent',
+    margin:{t:10,b:60,l:40,r:10},
+    font:{color:'#7a8090',size:10},
+    xaxis:{tickfont:{color:'#7a8090',size:9}, gridcolor:'#2c2c3e'},
+    yaxis:{title:{text:'Weight %',font:{size:9,color:'#7a8090'}}, gridcolor:'#2c2c3e', ticksuffix:'%'},
+    bargap:0.25,
+    showlegend:false
+  };
+  Plotly.newPlot('chart-bar', [{
+    type:'bar', x:labels, y:vals,
+    marker:{color:colors, line:{width:0}},
+    text:vals.map(v=>v.toFixed(1)+'%'), textposition:'outside',
+    textfont:{size:9, color:'#c9d1d9'},
+    hovertemplate:'%{x}<br>%{y:.2f}%<extra></extra>'
+  }], barLayout, {displayModeBar:false, responsive:true});
+
+  // Donut
+  const top9 = sorted.slice(0,9);
+  const top9sum = top9.reduce((s,h)=>s+h.value,0);
+  const other = TOTAL_Q4 - top9sum;
+  const dlabels = [...top9.map(h=>h.ticker+(h.type!='SH'?'-'+h.type:'')), 'Other / Unid.'];
+  const dvals = [...top9.map(h=>h.value), other];
+  const dcolors = ['#c8a84b','#5b8dd9','#9b7fd4','#4caf7a','#e05555','#d4a833','#7aaef5','#4eb86a','#8b72be','#556677'];
+
+  const donutLayout = {
+    paper_bgcolor:'transparent', plot_bgcolor:'transparent',
+    margin:{t:10,b:10,l:10,r:10},
+    font:{color:'#7a8090',size:10},
+    showlegend:true,
+    legend:{font:{size:9,color:'#9a9aaa'}, orientation:'v', x:1.02},
+  };
+  Plotly.newPlot('chart-donut', [{
+    type:'pie', hole:0.55, labels:dlabels, values:dvals,
+    marker:{colors:dcolors, line:{color:'#0d0d12',width:2}},
+    textinfo:'percent',
+    textfont:{size:9},
+    hovertemplate:'%{label}<br>$%{value:,.0f}<br>%{percent}<extra></extra>'
+  }], donutLayout, {displayModeBar:false, responsive:true});
+}
+
+// ============================================================
+// SNAPSHOT TABLE
+// ============================================================
+function buildSnapshotTable() {
+  const rows = [
+    ['Manager', Q4_META.manager],
+    ['CIK', Q4_META.cik],
+    ['Q4 Period End', Q4_META.period],
+    ['Q4 Filed', Q4_META.filed],
+    ['Q4 Accession', Q4_META.accession],
+    ['Q4 Total 13F Value', fmtVal(TOTAL_Q4, false)],
+    ['Q4 Holdings (reported)', Q4_META.holdingsCount],
+    ['Q4 Holdings (identified)', Q4_META.confirmedPositions],
+    ['Q4 Holdings (unidentified)', Q4_META.unidentifiedCount + ' (~' + fmtVal(Q4_META.unidentifiedValue) + ')'],
+    ['Q3 Period End', Q3_META.period],
+    ['Q3 Filed', Q3_META.filed],
+    ['Q3 Accession', Q3_META.accession],
+    ['Q3 Total 13F Value (est)', fmtVal(TOTAL_Q3, false)],
+    ['Core Threshold', '≥ 5.0% = ' + fmtVal(TOTAL_Q4 * CORE_THRESHOLD)],
+    ['HHI', Math.round(KPIS.hhi) + ' (highly concentrated)'],
+    ['Turnover Proxy', KPIS.turnover.toFixed(1) + '%'],
+  ];
+  const html = '<table style="width:100%;border-collapse:collapse;font-size:11px">' +
+    rows.map(([k,v],i) => `<tr style="background:${i%2?'transparent':'rgba(255,255,255,0.02)'}">
+      <td style="padding:4px 8px;color:var(--muted);width:45%">${k}</td>
+      <td style="padding:4px 8px;color:var(--text)">${v}</td></tr>`).join('') +
+    '</table>';
+  document.getElementById('snapshot-table').innerHTML = html;
+}
+
+// ============================================================
+// HOLDINGS TABLE (Q4)
+// ============================================================
+let holdingsTable;
+function buildHoldingsTable() {
+  const data = Q4_HOLDINGS.map((h,i) => ({
+    rank: i+1,
+    ticker: h.ticker,
+    name: h.name,
+    type: h.type,
+    shares: h.shares,
+    underlying: h.underlying,
+    value: h.value,
+    weightPct: parseFloat(h.weightPct),
+    sector: h.sector,
+    cls: getCurrentClassification(h),
+    conf: h.conf,
+    isCore: h.isCore,
+    notes: h.notes,
+    _raw: h
+  }));
+
+  holdingsTable = new Tabulator('#tbl-holdings', {
+    data: data,
+    layout: 'fitColumns',
+    height: '500px',
+    movableColumns: true,
+    responsiveLayout: false,
+    pagination: 'local',
+    paginationSize: 30,
+    columns: [
+      {title:'#', field:'rank', width:40, hozAlign:'right', frozen:true},
+      {title:'Ticker', field:'ticker', width:70, frozen:true,
+        formatter: (cell) => `<strong style="color:var(--gold2)">${cell.getValue()}</strong>`},
+      {title:'Name', field:'name', minWidth:160},
+      {title:'Type', field:'type', width:60, hozAlign:'center',
+        formatter: (cell) => typeBadge(cell.getValue())},
+      {title:'Shares / Underlying', field:'shares', width:130, hozAlign:'right',
+        formatter: (cell) => {
+          const row = cell.getRow().getData();
+          return fmtShares(row.shares || row.underlying);
+        }},
+      {title:'Value', field:'value', width:110, hozAlign:'right',
+        formatter: (cell) => fmtVal(cell.getValue()),
+        sorter:'number'},
+      {title:'Weight', field:'weightPct', width:120, hozAlign:'right',
+        formatter: (cell) => wBar(cell.getValue()),
+        sorter:'number'},
+      {title:'Class', field:'cls', width:90, hozAlign:'center',
+        formatter: (cell) => clsBadge(cell.getValue())},
+      {title:'Sector', field:'sector', minWidth:140},
+      {title:'Conf', field:'conf', width:65, hozAlign:'center',
+        formatter: (cell) => confBadge(cell.getValue())},
+    ],
+    rowFormatter: (row) => {
+      if (row.getData().isCore) row.getElement().classList.add('core-highlight');
+    },
+    rowClick: (e, row) => openDrawer(row.getData()),
+  });
+}
+
+function getCurrentClassification(h) {
+  const q3 = q3Map[h.posKey];
+  if (!q3) return 'INITIATION';
+  const q4sz = h.shares || h.underlying || 0;
+  const q3sz = q3.shares || q3.underlying || 0;
+  const pct = q3sz > 0 ? (q4sz - q3sz) / q3sz * 100 : 0;
+  if (Math.abs(pct) <= 1) return 'UNCH';
+  return pct > 0 ? 'ADD' : 'TRIM';
+}
+
+// ============================================================
+// QOQ TABLE
+// ============================================================
+let qoqTable;
+function buildQoQTable() {
+  const data = QOQ_TABLE.map(r => ({
+    ticker: r.ticker,
+    name: r.name,
+    type: r.type,
+    sector: r.sector,
+    cls: r.cls,
+    q4Value: r.q4Value,
+    q3Value: r.q3Value,
+    valueDelta: r.valueDelta,
+    q4WeightPct: parseFloat((r.q4Weight*100).toFixed(2)),
+    q3WeightPct: parseFloat((r.q3Weight*100).toFixed(2)),
+    weightDeltaPct: parseFloat((r.weightDelta*100).toFixed(2)),
+    q4Shares: r.q4Shares,
+    q3Shares: r.q3Shares,
+    sharesDelta: r.sharesDelta,
+    sharesDeltaPct: r.sharesDeltaPct !== null ? parseFloat(r.sharesDeltaPct.toFixed(1)) : null,
+    conf: r.conf
+  }));
+
+  qoqTable = new Tabulator('#tbl-qoq', {
+    data: data,
+    layout: 'fitColumns',
+    height: '500px',
+    movableColumns: true,
+    pagination: 'local',
+    paginationSize: 30,
+    initialSort:[{column:'cls', dir:'asc'},{column:'q4Value', dir:'desc'}],
+    columns:[
+      {title:'Ticker', field:'ticker', width:70, frozen:true,
+        formatter:(cell)=>`<strong style="color:var(--gold2)">${cell.getValue()}</strong>`},
+      {title:'Name', field:'name', minWidth:150},
+      {title:'Type', field:'type', width:60, hozAlign:'center', formatter:(cell)=>typeBadge(cell.getValue())},
+      {title:'Class', field:'cls', width:100, hozAlign:'center', formatter:(cell)=>clsBadge(cell.getValue())},
+      {title:'Q4 Value', field:'q4Value', width:100, hozAlign:'right',
+        formatter:(cell)=>cell.getValue()?fmtVal(cell.getValue()):'—', sorter:'number'},
+      {title:'Q3 Value', field:'q3Value', width:100, hozAlign:'right',
+        formatter:(cell)=>cell.getValue()?fmtVal(cell.getValue()):'—', sorter:'number'},
+      {title:'Δ Value', field:'valueDelta', width:110, hozAlign:'right',
+        formatter:(cell)=>{
+          const v=cell.getValue();
+          const cls = v>0?'delta-pos':v<0?'delta-neg':'delta-unch';
+          return `<span class="${cls}">${fmtVal(v)}</span>`;
+        }, sorter:'number'},
+      {title:'Q4 Wt%', field:'q4WeightPct', width:80, hozAlign:'right',
+        formatter:(cell)=>cell.getValue()?cell.getValue()+'%':'—', sorter:'number'},
+      {title:'Δ Wt%', field:'weightDeltaPct', width:80, hozAlign:'right',
+        formatter:(cell)=>{
+          const v=cell.getValue();
+          const cls=v>0?'delta-pos':v<0?'delta-neg':'delta-unch';
+          return `<span class="${cls}">${v>=0?'+':''}${v}%</span>`;
+        }, sorter:'number'},
+      {title:'Δ Shares', field:'sharesDelta', width:100, hozAlign:'right',
+        formatter:(cell)=>{
+          const v=cell.getValue();
+          if(!v) return '—';
+          const cls=v>0?'delta-pos':v<0?'delta-neg':'delta-unch';
+          return `<span class="${cls}">${v>=0?'+':''}${v.toLocaleString()}</span>`;
+        }, sorter:'number'},
+      {title:'Δ%', field:'sharesDeltaPct', width:70, hozAlign:'right',
+        formatter:(cell)=>{
+          const v=cell.getValue();
+          if(v===null||v===undefined) return '—';
+          const cls=v>0?'delta-pos':v<0?'delta-neg':'delta-unch';
+          return `<span class="${cls}">${v>=0?'+':''}${v}%</span>`;
+        }, sorter:'number'},
+      {title:'Sector', field:'sector', minWidth:130},
+      {title:'Conf', field:'conf', width:65, hozAlign:'center', formatter:(cell)=>confBadge(cell.getValue())},
+    ]
+  });
+}
+
+// ============================================================
+// CORE BOOK TABLE
+// ============================================================
+function buildCoreTable() {
+  const coreHoldings = Q4_HOLDINGS.filter(h=>h.isCore);
+  const coreTotal = coreHoldings.reduce((s,h)=>s+h.value,0);
+  const corePct = coreTotal/TOTAL_Q4*100;
+
+  const data = coreHoldings.map(h=>({
+    ticker: h.ticker,
+    name: h.name,
+    type: h.type,
+    shares: h.shares,
+    underlying: h.underlying,
+    value: h.value,
+    weightPct: parseFloat(h.weightPct),
+    sector: h.sector,
+    cls: getCurrentClassification(h),
+    conf: h.conf,
+  }));
+
+  new Tabulator('#tbl-core', {
+    data: data,
+    layout: 'fitColumns',
+    height: 'auto',
+    movableColumns: true,
+    columns:[
+      {title:'Ticker', field:'ticker', width:80,
+        formatter:(cell)=>`<strong style="color:var(--gold2)">${cell.getValue()}</strong>`},
+      {title:'Name', field:'name', minWidth:180},
+      {title:'Type', field:'type', width:60, hozAlign:'center', formatter:(cell)=>typeBadge(cell.getValue())},
+      {title:'Shares / Underlying', field:'shares', width:140, hozAlign:'right',
+        formatter:(cell)=>{const r=cell.getRow().getData();return fmtShares(r.shares||r.underlying);}},
+      {title:'Value', field:'value', width:120, hozAlign:'right', formatter:(cell)=>fmtVal(cell.getValue()), sorter:'number'},
+      {title:'Weight', field:'weightPct', width:130, hozAlign:'right', formatter:(cell)=>wBar(cell.getValue()), sorter:'number'},
+      {title:'Class', field:'cls', width:100, hozAlign:'center', formatter:(cell)=>clsBadge(cell.getValue())},
+      {title:'Sector', field:'sector', minWidth:150},
+      {title:'Conf', field:'conf', width:70, hozAlign:'center', formatter:(cell)=>confBadge(cell.getValue())},
+    ]
+  });
+
+  const commentary = document.getElementById('core-commentary');
+  const crwvCombined = coreHoldings.filter(h=>h.ticker==='CRWV').reduce((s,h)=>s+h.value,0);
+  commentary.innerHTML = `
+    <div class="section-card">
+      <h3>Core Book Analysis</h3>
+      <div style="font-size:12px;color:var(--text);line-height:1.8">
+        <p>&#9632; <strong style="color:var(--gold2)">${coreHoldings.length} core positions</strong> represent <strong>${corePct.toFixed(1)}%</strong> of total 13F value ($${(coreTotal/1e9).toFixed(2)}B of $${(TOTAL_Q4/1e9).toFixed(2)}B).</p>
+        <p>&#9632; <strong>BE (Bloom Energy)</strong> is the largest single position at ${(coreHoldings.find(h=>h.ticker==='BE')?.weight*100||0).toFixed(1)}% — a bet on AI data-center power demand via fuel cells.</p>
+        <p>&#9632; <strong>CRWV (CoreWeave)</strong> appears twice (common + calls) for a combined notional of ~${fmtVal(crwvCombined)} (~${(crwvCombined/TOTAL_Q4*100).toFixed(1)}% combined).</p>
+        <p>&#9632; <strong>INTC-CALL</strong> (20,237,400 underlying) carried from Q3 unchanged — leveraged bullish Intel bet via calls while common stock was sold to a single share.</p>
+        <p>&#9632; <strong>LITE (Lumentum)</strong> is a Q4 initiation at ~${(coreHoldings.find(h=>h.ticker==='LITE')?.weight*100||0).toFixed(1)}% — optical components for AI infrastructure.</p>
+        <p style="color:var(--yellow);font-size:10px;margin-top:8px">&#9888; All values marked MEDIUM/LOW confidence are research estimates. Verify against SEC EDGAR accession 0002045724-26-000002.</p>
+      </div>
+    </div>`;
+}
+
+// ============================================================
+// SECTOR TAB
+// ============================================================
+function buildSectorTab() {
+  // Aggregate sectors
+  const sectorMap = {};
+  Q4_HOLDINGS.forEach(h => {
+    const s = h.sector;
+    if (!sectorMap[s]) sectorMap[s] = {value:0, count:0, positions:[]};
+    sectorMap[s].value += h.value;
+    sectorMap[s].count++;
+    sectorMap[s].positions.push(h.ticker);
+  });
+  // Add unidentified
+  sectorMap['Unidentified'] = {value: Q4_META.unidentifiedValue, count: Q4_META.unidentifiedCount, positions:['unknown×7']};
+
+  const sectors = Object.entries(sectorMap).sort((a,b)=>b[1].value-a[1].value);
+  const labels = sectors.map(([s])=>s);
+  const values = sectors.map(([,d])=>d.value);
+  const colors = ['#c8a84b','#5b8dd9','#9b7fd4','#4caf7a','#e05555','#d4a833','#7aaef5','#4eb86a','#8b72be','#e07555','#556677','#aabbcc'];
+
+  Plotly.newPlot('chart-sector', [{
+    type:'bar', orientation:'h',
+    x: values.map(v=>v/TOTAL_Q4*100),
+    y: labels,
+    marker:{color:colors.slice(0,labels.length), line:{width:0}},
+    text: values.map(v=>fmtVal(v)),
+    textposition:'outside',
+    textfont:{size:9,color:'#c9d1d9'},
+    hovertemplate:'%{y}<br>%{x:.1f}%<extra></extra>'
+  }], {
+    paper_bgcolor:'transparent', plot_bgcolor:'transparent',
+    margin:{t:10,b:30,l:200,r:80},
+    font:{color:'#7a8090',size:10},
+    xaxis:{gridcolor:'#2c2c3e',ticksuffix:'%'},
+    yaxis:{autorange:'reversed'},
+    showlegend:false
+  }, {displayModeBar:false, responsive:true});
+
+  // Table
+  const tblData = sectors.map(([sector,d],i)=>({
+    rank:i+1, sector, value:d.value, weight:parseFloat((d.value/TOTAL_Q4*100).toFixed(1)),
+    count:d.count, tickers:d.positions.join(', ')
+  }));
+  new Tabulator('#tbl-sector', {
+    data:tblData, layout:'fitColumns', height:'auto',
+    columns:[
+      {title:'#',field:'rank',width:40},
+      {title:'Sector',field:'sector',minWidth:200},
+      {title:'Value',field:'value',width:110,hozAlign:'right',formatter:cell=>fmtVal(cell.getValue()),sorter:'number'},
+      {title:'Weight',field:'weight',width:100,hozAlign:'right',formatter:cell=>wBar(cell.getValue()),sorter:'number'},
+      {title:'Positions',field:'count',width:80,hozAlign:'center'},
+      {title:'Tickers',field:'tickers',minWidth:200},
+    ]
+  });
+}
+</script>
+
+<script>
+// ============================================================
+// DETAIL DRAWER
+// ============================================================
+function openDrawer(rowData) {
+  const q3 = q3Map[rowData.ticker + '|' + rowData.type];
+  const html = `
+    <button id="drawer-close" onclick="closeDrawer()">&#10005;</button>
+    <h2 style="color:var(--gold2)">${rowData.ticker} ${typeBadge(rowData.type)}</h2>
+    <div style="color:var(--muted);font-size:11px;margin-bottom:12px">${rowData.name}</div>
+    <div>${clsBadge(rowData.cls || getCurrentClassification(rowData._raw||rowData))}</div>
+    <br>
+    ${[
+      ['Sector', rowData.sector || '—'],
+      ['Q4 Value', fmtVal(rowData.value, false)],
+      ['Q4 Weight', rowData.weightPct + '%'],
+      ['Q4 Shares', fmtShares(rowData.shares)],
+      ['Q4 Underlying', fmtShares(rowData.underlying)],
+      ['Q3 Value', q3 ? fmtVal(q3.value, false) : '—'],
+      ['Q3 Weight', q3 ? (q3.weight*100).toFixed(2) + '%' : '—'],
+      ['Q3 Shares', q3 ? fmtShares(q3.shares||q3.underlying) : '—'],
+      ['Δ Value', q3 ? fmtVal(rowData.value - q3.value, false) : '—'],
+      ['Core Position', rowData.isCore ? '✓ YES' : 'No'],
+      ['Data Confidence', rowData.conf || '—'],
+      ['Notes', rowData.notes || '—'],
+    ].map(([l,v]) => `<div class="dr-row"><span class="dr-lbl">${l}</span><span class="dr-val">${v}</span></div>`).join('')}
+  `;
+  document.getElementById('drawer-content').innerHTML = html;
+  document.getElementById('drawer').classList.add('open');
+}
+
+function closeDrawer() {
+  document.getElementById('drawer').classList.remove('open');
+}
+
+// ============================================================
+// DISCLAIMER TOGGLE
+// ============================================================
+function toggleDisc() {
+  const body = document.getElementById('disc-body');
+  const arrow = document.getElementById('disc-arrow');
+  body.classList.toggle('open');
+  arrow.textContent = body.classList.contains('open') ? '▲' : '▼';
+}
+
+// ============================================================
+// SIDEBAR FILTERS
+// ============================================================
+const SECTORS = [...new Set(Q4_HOLDINGS.map(h=>h.sector))].sort();
+let activeSectors = new Set(SECTORS);
+let activeClasses = new Set(['INITIATION','EXIT','ADD','TRIM','UNCH']);
+let coreOnly = false;
+let equityOnly = false;
+let minWeight = 0;
+let searchText = '';
+
+function buildSectorChips() {
+  const container = document.getElementById('sf-sector');
+  container.innerHTML = SECTORS.map(s =>
+    `<span class="chip active" data-val="${s}" style="font-size:9px">${s.split('/')[0].trim()}</span>`
+  ).join('');
+  container.querySelectorAll('.chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      chip.classList.toggle('active');
+      if (chip.classList.contains('active')) activeSectors.add(chip.dataset.val);
+      else activeSectors.delete(chip.dataset.val);
+      applyFilters();
+    });
+  });
+}
+
+function initSidebar() {
+  // Search
+  document.getElementById('sf-search').addEventListener('input', e => {
+    searchText = e.target.value.toLowerCase();
+    applyFilters();
+  });
+
+  // Core toggle
+  document.getElementById('sf-core').addEventListener('change', e => {
+    coreOnly = e.target.checked;
+    applyFilters();
+  });
+
+  // Equity toggle
+  document.getElementById('sf-equity').addEventListener('change', e => {
+    equityOnly = e.target.checked;
+    applyFilters();
+  });
+
+  // Class chips
+  document.querySelectorAll('#sf-cls .chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      chip.classList.toggle('active');
+      if (chip.classList.contains('active')) activeClasses.add(chip.dataset.val);
+      else activeClasses.delete(chip.dataset.val);
+      applyFilters();
+    });
+  });
+
+  // Weight range
+  document.getElementById('sf-wmin').addEventListener('input', e => {
+    minWeight = parseFloat(e.target.value);
+    document.getElementById('sf-wmin-lbl').textContent = 'min: ' + minWeight + '%';
+    applyFilters();
+  });
+}
+
+function applyFilters() {
+  if (!holdingsTable) return;
+
+  const filters = [];
+
+  if (searchText) {
+    filters.push(row => {
+      const d = row.getData();
+      return d.ticker.toLowerCase().includes(searchText) || d.name.toLowerCase().includes(searchText);
+    });
+  }
+  if (coreOnly) filters.push(row => row.getData().isCore);
+  if (equityOnly) filters.push(row => row.getData().type === 'SH');
+  if (activeClasses.size < 5) {
+    filters.push(row => activeClasses.has(row.getData().cls));
+  }
+  if (minWeight > 0) {
+    filters.push(row => row.getData().weightPct >= minWeight);
+  }
+  if (activeSectors.size < SECTORS.length) {
+    filters.push(row => activeSectors.has(row.getData().sector));
+  }
+
+  if (filters.length === 0) {
+    holdingsTable.clearFilter();
+  } else {
+    holdingsTable.setFilter(row => filters.every(f => f(row)));
+  }
+
+  // Show/hide filter active indicator
+  const isFiltered = filters.length > 0;
+  document.getElementById('filter-active').classList.toggle('show', isFiltered);
+
+  saveFilterState();
+}
+
+// ============================================================
+// LOCALSTORAGE FILTER PERSISTENCE
+// ============================================================
+const LS_KEY = 'sa13f_filters_v1';
+
+function saveFilterState() {
+  try {
+    const state = {
+      searchText,
+      coreOnly,
+      equityOnly,
+      minWeight,
+      activeClasses: [...activeClasses],
+      activeSectors: [...activeSectors]
+    };
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+  } catch(e) {}
+}
+
+function loadFilterState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return;
+    const state = JSON.parse(raw);
+    if (state.searchText) {
+      searchText = state.searchText;
+      document.getElementById('sf-search').value = searchText;
+    }
+    if (state.coreOnly) {
+      coreOnly = true;
+      document.getElementById('sf-core').checked = true;
+    }
+    if (state.equityOnly) {
+      equityOnly = true;
+      document.getElementById('sf-equity').checked = true;
+    }
+    if (state.minWeight) {
+      minWeight = state.minWeight;
+      document.getElementById('sf-wmin').value = minWeight;
+      document.getElementById('sf-wmin-lbl').textContent = 'min: ' + minWeight + '%';
+    }
+    if (state.activeClasses) {
+      activeClasses = new Set(state.activeClasses);
+      document.querySelectorAll('#sf-cls .chip').forEach(chip => {
+        chip.classList.toggle('active', activeClasses.has(chip.dataset.val));
+      });
+    }
+    if (state.activeSectors) {
+      activeSectors = new Set(state.activeSectors);
+    }
+    applyFilters();
+  } catch(e) {}
+}
+
+// ============================================================
+// CSV EXPORT
+// ============================================================
+function exportCSV(type) {
+  let data, filename;
+
+  if (type === 'q4') {
+    data = Q4_HOLDINGS.map(h => ({
+      Ticker: h.ticker, Name: h.name, Type: h.type,
+      Shares: h.shares, Underlying: h.underlying,
+      Value_USD: h.value, Weight_Pct: h.weightPct,
+      Sector: h.sector, Classification: getCurrentClassification(h),
+      Confidence: h.conf, Notes: h.notes,
+      Period: Q4_META.period, Filed: Q4_META.filed
+    }));
+    filename = 'SA_13F_Q4_2025.csv';
+  } else if (type === 'q3') {
+    data = Q3_HOLDINGS.map(h => ({
+      Ticker: h.ticker, Name: h.name, Type: h.type,
+      Shares: h.shares, Underlying: h.underlying,
+      Value_USD: h.value, Weight_Pct: h.weightPct,
+      Sector: h.sector, Confidence: h.conf, Notes: h.notes,
+      Period: Q3_META.period, Filed: Q3_META.filed
+    }));
+    filename = 'SA_13F_Q3_2025.csv';
+  } else if (type === 'qoq') {
+    data = QOQ_TABLE.map(r => ({
+      Ticker: r.ticker, Name: r.name, Type: r.type,
+      Classification: r.cls, Sector: r.sector,
+      Q4_Value: r.q4Value, Q3_Value: r.q3Value, Delta_Value: r.valueDelta,
+      Q4_Weight_Pct: (r.q4Weight*100).toFixed(2),
+      Q3_Weight_Pct: (r.q3Weight*100).toFixed(2),
+      Delta_Weight_Pct: (r.weightDelta*100).toFixed(2),
+      Q4_Shares: r.q4Shares, Q3_Shares: r.q3Shares, Delta_Shares: r.sharesDelta,
+      Delta_Shares_Pct: r.sharesDeltaPct !== null ? r.sharesDeltaPct.toFixed(1) : '',
+      Confidence: r.conf
+    }));
+    filename = 'SA_13F_QoQ_Q3Q4_2025.csv';
+  } else if (type === 'filtered') {
+    if (!holdingsTable) return;
+    data = holdingsTable.getData('active').map(d => ({
+      Ticker: d.ticker, Name: d.name, Type: d.type,
+      Shares: d.shares, Underlying: d.underlying,
+      Value_USD: d.value, Weight_Pct: d.weightPct,
+      Sector: d.sector, Classification: d.cls,
+      Confidence: d.conf, Notes: d.notes
+    }));
+    filename = 'SA_13F_Q4_2025_filtered.csv';
+  }
+
+  if (!data || data.length === 0) { alert('No data to export.'); return; }
+
+  const csv = Papa.unparse(data);
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.style.display = 'none';
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// AUDIT TRAIL
+// ============================================================
+function buildAuditTrail() {
+  // Meta
+  document.getElementById('audit-meta').innerHTML = `
+    <div class="audit-entry ok">
+      <div class="ae-time">2026-02-11</div>
+      <div class="ae-msg">Q4 2025 13F-HR Filed — CONFIRMED</div>
+      <div class="ae-detail">CIK: 0002045724 | Accession: 0002045724-26-000002 | Period: 2025-12-31 | Total: $5,516,758,345 | Holdings: 29</div>
+    </div>
+    <div class="audit-entry ok">
+      <div class="ae-time">2025-11-14</div>
+      <div class="ae-msg">Q3 2025 13F-HR Filed — CONFIRMED</div>
+      <div class="ae-detail">CIK: 0002045724 | Accession: 0002045724-25-000008 | Period: 2025-09-30 | Holdings: ~28</div>
+    </div>
+    <div class="audit-entry info">
+      <div class="ae-time">Manager</div>
+      <div class="ae-msg">SITUATIONAL AWARENESS LP — Leopold Aschenbrenner, General Partner</div>
+      <div class="ae-detail">512 2nd Street Suite 400, San Francisco CA 94107 | Delaware LP | FY end Dec 31</div>
+    </div>`;
+
+  // Log
+  document.getElementById('audit-log').innerHTML = [
+    {t:'warn', ts:'2026-02-27', msg:'SEC EDGAR direct access blocked (HTTP 403)',
+      detail:'data.sec.gov and www.sec.gov return 403 Forbidden (x-deny-reason: host_not_allowed) in this execution environment. All EDGAR data below is from secondary sources.'},
+    {t:'warn', ts:'2026-02-27', msg:'13f.info primary source — HTTP 403',
+      detail:'https://13f.info/manager/0002045724-situational-awareness-lp returned 403. Manager URL confirmed via web search.'},
+    {t:'ok', ts:'2026-02-27', msg:'Web search: Manager identified via 13f.info URL pattern + whalewisdom + last10k.com',
+      detail:'CIK 0002045724 confirmed from multiple sources. Q4 accession confirmed from last10k.com and web search results.'},
+    {t:'ok', ts:'2026-02-27', msg:'BE position confirmed: 10,076,022 shares, $875,505,551',
+      detail:'Multiple independent sources confirm exact figures.'},
+    {t:'ok', ts:'2026-02-27', msg:'CORZ Q4: 28,756,478 shares confirmed. Q3: 20,180,534 shares confirmed.'},
+    {t:'ok', ts:'2026-02-27', msg:'IREN Q3: $338.9M confirmed. Q3 addition +820K shares vs Q2 confirmed.'},
+    {t:'ok', ts:'2026-02-27', msg:'CRWV Q3: $563.2M combined position (new in Q3) confirmed.'},
+    {t:'ok', ts:'2026-02-27', msg:'WhiteFiber: $27.77M new Q4 position confirmed.'},
+    {t:'ok', ts:'2026-02-27', msg:'INTC: Common sold to 1 share in Q4; CALL (20,237,400 underlying) retained — confirmed.'},
+    {t:'ok', ts:'2026-02-27', msg:'SNDK: ~$250M position confirmed; shares estimated ~12M.'},
+    {t:'ok', ts:'2026-02-27', msg:'Q4 Exits confirmed: NVDA-PUT $299M, GDX-PUT $196M, VST $252M, AVGO-PUT $76M, TSM-PUT $75M, MU-PUT $50M, GLXY $93M, WDC $18M, STX $11M.'},
+    {t:'warn', ts:'2026-02-27', msg:'7 of 29 Q4 holdings not individually identified',
+      detail:'Combined estimated value ~$350.5M. These may include additional crypto miners, semiconductor names, or other AI infrastructure plays.'},
+    {t:'warn', ts:'2026-02-27', msg:'Share counts for MEDIUM/LOW confidence positions are estimates',
+      detail:'Estimated using reported value divided by approximate quarter-end stock price. May differ from EDGAR filing by ±20%.'},
+  ].map(e => `<div class="audit-entry ${e.t}">
+    <div class="ae-time">${e.ts||''}</div>
+    <div class="ae-msg">${e.msg}</div>
+    ${e.detail?`<div class="ae-detail">${e.detail}</div>`:''}
+  </div>`).join('');
+
+  // Quality
+  document.getElementById('audit-quality').innerHTML = `
+    <div class="audit-entry warn">
+      <div class="ae-msg">Confidence Levels Explained</div>
+      <div class="ae-detail">
+        <strong style="color:var(--green)">HIGH</strong>: Share count and/or value confirmed from 2+ independent sources or SEC EDGAR (where accessible).<br>
+        <strong style="color:var(--yellow)">MEDIUM</strong>: Value or share count confirmed from 1 source; counterpart estimated.<br>
+        <strong style="color:var(--red)">LOW</strong>: Position existence confirmed; both value and shares are estimates based on approximate stock price.
+      </div>
+    </div>
+    <div class="audit-entry info">
+      <div class="ae-msg">Q3 Total Value Note</div>
+      <div class="ae-detail">Q3 total $4,140,000,000 is an estimate reconstructed from individual position estimates. EDGAR filing metadata for Q3 was not directly verified due to proxy restrictions. Actual Q3 total may differ.</div>
+    </div>
+    <div class="audit-entry info">
+      <div class="ae-msg">Options Reporting Convention</div>
+      <div class="ae-detail">Per SEC 13F rules, options are reported using underlying share equivalents. Value shown is estimated fair value of the option position (not notional). PUT positions (NVDA, GDX, AVGO, TSM, MU) in Q3 represent bearish/hedge positions.</div>
+    </div>`;
+
+  // Sources
+  const sources = [
+    ['SEC EDGAR (target — blocked)', 'https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0002045724&type=13F&dateb=&owner=include&count=10'],
+    ['SEC EDGAR data API (target — blocked)', 'https://data.sec.gov/submissions/CIK0002045724.json'],
+    ['13f.info manager page', 'https://13f.info/manager/0002045724-situational-awareness-lp'],
+    ['last10k.com (Q4 filing metadata)', 'https://last10k.com/sec-filings/0002045724/0002045724-26-000002.htm'],
+    ['whalewisdom.com', 'https://whalewisdom.com/filer/situational-awareness-lp'],
+    ['hedgefollow.com', 'https://hedgefollow.com/funds/Situational+Awareness'],
+    ['insidermonkey.com', 'https://www.insidermonkey.com/blog/'],
+    ['Daniel Scrivner / Aschenbrenner research', 'https://danielscrivner.com/'],
+    ['CoinTelegraph (CORZ/IREN coverage)', 'https://cointelegraph.com/'],
+    ['Blockspace Media', 'https://blockspace.media/'],
+    ['13radar.com', 'https://13radar.com/'],
+  ];
+  document.getElementById('audit-sources').innerHTML = sources.map(([name, url]) =>
+    `<div style="padding:4px 0;border-bottom:1px solid var(--border);font-size:11px">
+      <a href="${url}" target="_blank" rel="noopener">${name}</a>
+      <span style="color:var(--muted);font-size:10px;margin-left:8px">${url.substring(0,60)}${url.length>60?'…':''}</span>
+    </div>`
+  ).join('');
+}
+</script>
+</body>
+</html>
